@@ -1,4 +1,5 @@
 import os
+import pickle
 
 from cryptography.fernet import Fernet, MultiFernet
 from cryptography.hazmat.backends import default_backend
@@ -7,6 +8,7 @@ from cryptography.hazmat.primitives.ciphers.aead import (
     AESCCM, AESGCM, ChaCha20Poly1305)
 
 import tools
+import pqc_module
 
 
 def readPlainText(filename) -> bytes:
@@ -30,6 +32,12 @@ def writeEncryptedKeys(encryptedKeys: bytes):
     target_file = open("raw_data/store_in_me.enc", "wb")
     target_file.write(encryptedKeys)
     target_file.close()
+
+
+def writePQCEncryptedPackage(package):
+    """Write PQC encrypted package to file"""
+    with open("raw_data/pqc_store.enc", "wb") as f:
+        pickle.dump(package, f)
 
 
 def rsaKeyPairGeneration():
@@ -87,9 +95,24 @@ def AESCCMAlgo(filename, key: bytes, nonce: bytes):
     writeEncryptedText(filename, encryptedData)
 
 
+def PQCHybridAlgo(filename, pqc_keys):
+    """Encrypt file using Post-Quantum Cryptography"""
+    pqc = pqc_module.PQCHybridCrypto()
+    
+    raw = readPlainText(filename)
+    encrypted_package = pqc.hybrid_encrypt(raw, pqc_keys['pqc_kem_public'])
+    
+    # Store the encrypted package in a file
+    encrypted_filename = 'encrypted/' + filename + '.pqc'
+    with open(encrypted_filename, 'wb') as f:
+        pickle.dump(encrypted_package, f)
+
+
 def encrypter():
     tools.empty_folder('key')
     tools.empty_folder('encrypted')
+    
+    # Generate classical keys
     key_1 = Fernet.generate_key()
     key_1_1 = Fernet.generate_key()
     key_1_2 = Fernet.generate_key()
@@ -98,23 +121,44 @@ def encrypter():
     key_4 = AESCCM.generate_key(bit_length=128)
     nonce13 = os.urandom(13)
     nonce12 = os.urandom(12)
+    
+    # Generate PQC keys
+    pqc_keys = pqc_module.generate_pqc_keys()
+    
     files = sorted(tools.list_dir('files'))
     for index in range(0, len(files)):
-        if index % 4 == 0:
+        # Now we have 5 algorithms in rotation (4 classical + 1 PQC)
+        if index % 5 == 0:
             AESAlgoRotated(files[index], key_1_1, key_1_2)
-        elif index % 4 == 1:
+        elif index % 5 == 1:
             ChaChaAlgo(files[index], key_2, nonce12)
-        elif index % 4 == 2:
+        elif index % 5 == 2:
             AESGCMAlgo(files[index], key_3, nonce12)
-        else:
+        elif index % 5 == 3:
             AESCCMAlgo(files[index], key_4, nonce13)
+        else:  # index % 5 == 4
+            PQCHybridAlgo(files[index], pqc_keys)
+    
+    # Store classical keys
     secret_information = (key_1_1)+b":::::"+(key_1_2)+b":::::"+(key_2) + \
         b":::::"+(key_3)+b":::::"+(key_4)+b":::::" + \
-        (nonce12)+b":::::"+(nonce13)  # All the keys
+        (nonce12)+b":::::"+(nonce13)  # All the classical keys
 
-    # Encrypting all the keys with algo1 using key_1
+    # Encrypting all the classical keys with algo1 using key_1
     AESAlgo(secret_information, key_1)
-    public_key = open("./key/Main_Key.pem", "wb")
-    public_key.write(key_1)  # key_1 stored in Main_Key.pem
-    public_key.close()
+    
+    # Store PQC keys separately
+    with open("raw_data/pqc_keys.enc", "wb") as f:
+        pickle.dump(pqc_keys, f)
+    
+    # Create the main key file with both classical and PQC indicators
+    main_key_data = {
+        'classical_key': key_1,
+        'has_pqc': True,
+        'version': '2.0'  # Version 2.0 indicates PQC support
+    }
+    
+    with open("./key/Main_Key.pem", "wb") as f:
+        pickle.dump(main_key_data, f)
+    
     tools.empty_folder('files')

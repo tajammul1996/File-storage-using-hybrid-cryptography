@@ -28,32 +28,52 @@
       style="background-color: transparent"
     >
       <div class="m-10 sm:mx-20 lg:mx-40">
-        <h1 class="text-3xl md:text-4xl lg:text-5xl mt-10 font-bold">
+        <!-- <h1 class="text-3xl md:text-4xl lg:text-5xl mt-10 font-bold">
           OPEN<span class="text-blue-600">!</span>SECURRA
-        </h1>
-        <h2 class="lg:text-lg">
-          Secure File Storage Using <em>`Hybr!d Cryptography` </em>
+        </h1> -->
+        <h2 class="lg:text-lg mb-2">
+          Secure File Storage Using <em>`Hybrid + Post-Quantum Cryptography` </em>
         </h2>
+        <div class="text-sm text-green-300 mb-4">
+          🔒 Your file will be encrypted using multiple algorithms including quantum-resistant cryptography
+        </div>
         <br /><br />
         <!-- <h2 class="mt-12 text-center font-semibold text-xl mb-5">Upload!</h2> -->
-        <form action="/data" method="POST" enctype="multipart/form-data">
+        <form action="/data" method="POST" enctype="multipart/form-data" id="uploadForm">
           <table class="w-full mb-5">
             <tr class="flex justify-center">
               <td class="text-center">
-                <label class="text-center font-semibold"
-                  >Attach your file to encrypt:</label
-                ><br />
-                <input type="file" name="file" required class="w-56 mt-4" />
+                <div class="mb-4">
+                  <label class="text-center font-semibold block mb-2"
+                    >Select your file to encrypt:</label>
+                  <div class="text-xs text-gray-400 mb-3">
+                    Your file will be split into chunks and encrypted using:<br/>
+                    AES → ChaCha20 → AES-GCM → AES-CCM → <span class="text-purple-300">Kyber-PQC</span>
+                  </div>
+                </div>
+                <input type="file" name="file" required class="w-56 mt-4" id="fileInput" />
+                <div id="progressContainer" class="hidden mt-4">
+                  <div class="bg-gray-700 rounded-full h-2 mb-2">
+                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                  </div>
+                  <div id="progressText" class="text-xs text-gray-400">Preparing encryption...</div>
+                </div>
                 <br /><br />
                 <div>
-                  <a href="upload"
-                    ><button
-                      type="submit"
-                      class="py-2 px-4 border transform duration-200 hover:text-black hover:bg-gray-100 hover:-translate-y-1"
-                    >
-                      Upload
-                    </button></a
+                  <button
+                    type="submit"
+                    id="uploadBtn"
+                    class="py-2 px-4 border transform duration-200 hover:text-black hover:bg-gray-100 hover:-translate-y-1"
                   >
+                    <span id="uploadText">Upload & Encrypt</span>
+                    <span id="uploadSpinner" class="hidden">
+                      <svg class="animate-spin -ml-1 mr-3 h-4 w-4 text-white inline" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Encrypting...
+                    </span>
+                  </button>
                   <a href="/home"
                     ><button
                       type="button"
@@ -74,4 +94,46 @@
       </div>
     </div>
   </body>
+  <script>
+    document.getElementById('uploadForm').addEventListener('submit', function(e) {
+      const fileInput = document.getElementById('fileInput');
+      const uploadBtn = document.getElementById('uploadBtn');
+      const uploadText = document.getElementById('uploadText');
+      const uploadSpinner = document.getElementById('uploadSpinner');
+      const progressContainer = document.getElementById('progressContainer');
+      const progressBar = document.getElementById('progressBar');
+      const progressText = document.getElementById('progressText');
+      
+      if (fileInput.files.length === 0) {
+        alert('Please select a file to upload.');
+        e.preventDefault();
+        return;
+      }
+      
+      // Show progress
+      uploadText.classList.add('hidden');
+      uploadSpinner.classList.remove('hidden');
+      progressContainer.classList.remove('hidden');
+      uploadBtn.disabled = true;
+      
+      // Simulate progress (since we can't track actual server progress easily)
+      let progress = 0;
+      const interval = setInterval(() => {
+        progress += Math.random() * 15;
+        if (progress > 90) progress = 90;
+        
+        progressBar.style.width = progress + '%';
+        
+        if (progress < 30) {
+          progressText.textContent = 'Splitting file into chunks...';
+        } else if (progress < 60) {
+          progressText.textContent = 'Applying hybrid encryption...';
+        } else {
+          progressText.textContent = 'Finalizing post-quantum security...';
+        }
+      }, 200);
+      
+      // The form will submit normally, server will handle the rest
+    });
+  </script>
 </html>
